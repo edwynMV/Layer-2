@@ -1,0 +1,12 @@
+# Foundry
+sc/cache/
+sc/out/
+sc/broadcast/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store

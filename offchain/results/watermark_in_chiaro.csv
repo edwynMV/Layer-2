@@ -1,0 +1,15 @@
+metodo,attacco,PSNR_dB,BER_medio
+SS,nessuno,38.59,0.0
+SS,rumore s=2,38.59,0.0
+SS,rumore s=4,38.59,0.0
+SS,rumore s=8,38.59,0.0
+SS,JPEG q=90,38.59,0.0
+SS,JPEG q=70,38.59,0.001
+SS,JPEG q=50,38.59,0.0521
+QIM,nessuno,40.69,0.0
+QIM,rumore s=2,40.69,0.0
+QIM,rumore s=4,40.69,0.524
+QIM,rumore s=8,40.69,0.5615
+QIM,JPEG q=90,40.69,0.2792
+QIM,JPEG q=70,40.69,0.5104
+QIM,JPEG q=50,40.69,0.5094

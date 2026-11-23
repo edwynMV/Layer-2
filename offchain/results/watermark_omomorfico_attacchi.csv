@@ -1,0 +1,15 @@
+metodo,attacco,BER
+SS,nessuno,0.0
+SS,rumore s=2,0.0
+SS,rumore s=4,0.0
+SS,rumore s=8,0.0
+SS,JPEG q=90,0.0
+SS,JPEG q=70,0.0
+SS,JPEG q=50,0.0
+QIM,nessuno,0.0
+QIM,rumore s=2,0.0
+QIM,rumore s=4,0.5
+QIM,rumore s=8,0.5938
+QIM,JPEG q=90,0.1562
+QIM,JPEG q=70,0.5625
+QIM,JPEG q=50,0.5312
