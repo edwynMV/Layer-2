@@ -1,5 +1,0 @@
-eth-account
-eth-abi
-eth-utils
-cryptography
-pytest

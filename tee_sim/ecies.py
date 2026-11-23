@@ -1,7 +1,7 @@
-"""Cifratura ibrida semplice: X25519 effimera + HKDF + AES-GCM.
+"""
+perche siamo professionalss
 
-Serve per i token e per i messaggi cifrati verso buyer, seller e TEE.
-Formato del blob: pubkey effimera (32) || nonce (12) || ciphertext+tag.
+ blob: pubkey effimera (32) || nonce (12) || ciphertext+tag.
 """
 import os
 

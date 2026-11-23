@@ -1,12 +1,6 @@
 """
 Watermarking "in chiaro": due tecniche, SS (spread spectrum) e QIM.
 
-Idea comune: il watermark non viene sommato "a caso" ma come una piccola
-variazione intera `delta` di ogni pixel:   immagine_marcata = immagine + delta.
-Siccome la cifratura di Paillier permette di SOMMARE un numero a un valore
-cifrato senza decifrarlo, lo stesso `delta` si potra' inserire anche nel
-contenuto cifrato (vedi homomorphic.py).
-
 Ogni bit del payload "possiede" un gruppo di pixel scelti da una chiave
 segreta; ripetere il bit su tanti pixel fa da codice correttore d'errore
 (repetition code).
