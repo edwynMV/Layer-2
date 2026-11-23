@@ -76,7 +76,7 @@ def qim_delta(x, bits, key, step=8):
 
 
 def qim_extract(y, num_bits, key, step=8):
-    """Estrazione "cieca": non serve ne' l'originale ne' altro."""
+    """Estrazione "cieca": non serve l'originale."""
     flat = y.ravel().astype(float)
     out = []
     for idx in pixel_groups(flat.size, num_bits, key):

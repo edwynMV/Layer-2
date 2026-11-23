@@ -33,7 +33,8 @@ os.makedirs("results", exist_ok=True)
 x = wm.load_image(args.image, args.size)
 L = args.bits
 ALPHA, STEP = 3, 8
-
+#!!!! 
+#SS E QIM
 
 # ---------------------------------------------------------- metodi
 def embed(method, x, bits, key):
@@ -53,14 +54,18 @@ rows = []
 for method in ("SS", "QIM"):
     psnrs = []
     ber_by_attack = {name: [] for name, _ in attacks}
+
     for t in range(args.trials):
         rng = np.random.default_rng(100 + t)
         bits = rng.integers(0, 2, L)
         key = 1000 + t
         y = wm.clip8(x + embed(method, x, bits, key))
         psnrs.append(wm.psnr(x, y))
+
         for name, atk in attacks:
             ber_by_attack[name].append(wm.ber(bits, extract(method, atk(y), x, L, key)))
+
+
     for name, _ in attacks:
         rows.append([method, name, round(float(np.mean(psnrs)), 2),
                      round(float(np.mean(ber_by_attack[name])), 4)])
@@ -77,25 +82,39 @@ for r in rows:
 if not args.skip_hom:
     print(f"\n=== Inserimento sul contenuto CIFRATO (Paillier {args.key_bits} bit) ===")
     pub, priv = hom.keygen(args.key_bits)
+
     hrows, att_rows = [], []
     bits = np.random.default_rng(7).integers(0, 2, L)
     key = 4242
+
     enc, t_enc = hom.timed(hom.encrypt_image, pub, x)
+
     for method in ("SS", "QIM"):
         delta = embed(method, x, bits, key)
         enc_w, t_emb = hom.timed(hom.embed_encrypted, enc, delta)
         dec, t_dec = hom.timed(hom.decrypt_image, priv, enc_w, x.shape)
-        identical = bool(np.array_equal(dec, x + delta))            # cifrato == chiaro?
+
+        identical = bool(np.array_equal(dec, x + delta))  
+                  # cifrato == chiaro?
+
         y = wm.clip8(dec)
         recovered = extract(method, y, x, L, key)
+
+
         hrows.append([method, args.size, args.key_bits, round(t_enc, 2), round(t_emb, 2),
                       round(t_dec, 2), identical, wm.ber(bits, recovered),
                       round(wm.psnr(x, y), 2)])
+        
         print(f"{method:4} cifra={t_enc:6.2f}s  inserisce={t_emb:6.2f}s  decifra={t_dec:6.2f}s  "
               f"risultato identico al chiaro: {identical}  BER={wm.ber(bits, recovered):.3f}")
+
+
+        
         # il pirata ha la copia DECIFRATA: la attacca e il venditore rilegge il watermark
         for name, atk in attacks:
             att_rows.append([method, name, wm.ber(bits, extract(method, atk(y), x, L, key))])
+
+            
     size_plain = x.size  # 1 byte per pixel
     size_enc = hom.ciphertext_bytes(enc)
     print(f"Dimensione: in chiaro {size_plain} byte -> cifrato {size_enc} byte "
@@ -116,6 +135,8 @@ if not args.skip_hom:
         w.writerow(["metodo", "attacco", "BER"])
         w.writerows([[m, a, round(b, 4)] for m, a, b in att_rows])
 
+
+#questo sotto fatto con ia, da studiare 
 # ---------------------------------------------------------- immagini di esempio
 # originale, copie marcate e differenza ingrandita
 bits = np.random.default_rng(7).integers(0, 2, L)
