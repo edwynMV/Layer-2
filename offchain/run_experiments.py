@@ -4,7 +4,7 @@ Esperimenti sul watermarking (parte off-chain).
 Uso:    python run_experiments.py [--image item.png] [--size 64] [--key-bits 1024]
 Output: cartella results/ con tabelle .csv e grafici .png
 
-Richiede nella stessa cartella: watermark.py e homomorphic.py
+
 """
 import argparse
 import csv
@@ -12,7 +12,7 @@ import os
 
 import numpy as np
 import matplotlib
-matplotlib.use("Agg")                      # disegna su file, senza aprire finestre
+matplotlib.use("Agg")                      # disegna su file, senza aprire finestre ???//ia
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
@@ -95,7 +95,7 @@ if not args.skip_hom:
         dec, t_dec = hom.timed(hom.decrypt_image, priv, enc_w, x.shape)
 
         identical = bool(np.array_equal(dec, x + delta))  
-                  # cifrato == chiaro?
+                  # cifrato == chiaro+ delta?
 
         y = wm.clip8(dec)
         recovered = extract(method, y, x, L, key)

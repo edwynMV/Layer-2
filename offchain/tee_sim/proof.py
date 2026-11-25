@@ -6,13 +6,15 @@ digest = toEthSignedMessageHash(keccak(abi.encode(
 """
 from dataclasses import dataclass
 
-from eth_abi import encode
+from eth_abi.abi import encode
+
 from eth_account import Account
 from eth_account.messages import encode_defunct
-from eth_utils import keccak, to_checksum_address
+from eth_utils.crypto import keccak
+from eth_utils.address import to_checksum_address
 
-PHASE1 = "PHASE1"
-PHASE2 = "PHASE2"
+
+
 
 
 @dataclass

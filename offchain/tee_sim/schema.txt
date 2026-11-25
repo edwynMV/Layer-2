@@ -1,0 +1,45 @@
+LATO A (Mittente)                                            LATO B (Destinatario)
+   =================                                           =====================
+
+   Input noti:
+   - pub_B (32 B)
+   - plaintext (N B)
+   - aad (opzionale, 0..M B)
+        │
+        ▼
+   1. new_keypair() -> (eph_sk, eph_pub [32 B])
+   2. shared = X25519(eph_sk, pub_B) [32 B]
+   3. key = HKDF-SHA256(
+        ikm  = shared,
+        info = b"wm-ecies" || eph_pub || pub_B
+      ) -> 32 B (AES-256)
+   4. nonce = os.urandom(12) [12 B]
+   5. ct_tag = AESGCM(key).encrypt(nonce, plaintext, aad)
+        │     [ciphertext (N B) || tag (16 B)]
+        ▼
+   Assembla blob (44 + N + 16 B):
+   [ eph_pub (32 B) || nonce (12 B) || ct_tag (N + 16 B) ]
+        │
+        │ ═══════════════ CANALE TRA A E B ═══════════════
+        │  Dati trasmessi sul filo:
+        │  • blob = eph_pub (32 B) || nonce (12 B) || ct_tag (N + 16 B)
+        │  • aad (NON è dentro il blob: deve arrivare a B
+        │    separatamente, se usato, identico a quello di A)
+        │  (Nota: pub_B NON viaggia nel blob; B già la possiede
+        │   o la ricava da sk_B)
+        ▼                                                            │
+                                                                    ▼
+                                                        1. Parsa blob:
+                                                           • eph_pub = blob[:32]
+                                                           • nonce   = blob[32:44]
+                                                           • ct_tag  = blob[44:]
+                                                        2. pub_B = sk_B.public_key() [32 B]
+                                                        3. shared = X25519(sk_B, eph_pub) [32 B]
+                                                        4. key = HKDF-SHA256(
+                                                             ikm  = shared,
+                                                             info = b"wm-ecies" || eph_pub || pub_B
+                                                           ) -> 32 B
+                                                        5. plaintext = AESGCM(key).decrypt(
+                                                             nonce, ct_tag, aad
+                                                           )
+                                                           (verifica tag GCM su ct_tag + aad)

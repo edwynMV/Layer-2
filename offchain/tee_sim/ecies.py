@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import (
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-
+#effiemre
 def new_keypair() -> tuple[X25519PrivateKey, bytes]:
     sk = X25519PrivateKey.generate()
     return sk, sk.public_key().public_bytes(

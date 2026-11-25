@@ -1,0 +1,139 @@
+PERCHE' ABBIAMO SCRITTO OGNI PROGRAMMA PYTHON (parte off-chain)
+================================================================
+
+
+IL PROTOCOLLO IN BREVE 
+--------------------------------------------------
+Attori: venditore (CP), compratore (B), blockchain (BC), nodi con TEE (CN), server di
+gestione chiavi (KMS).
+- Deploy (6.1.1): il KMS genera una coppia di chiavi del contratto e una chiave simmetrica
+  per lo stato; il TEE produce un'attestazione; sulla blockchain si pubblica tutto cio'.
+- Fase 1 (6.1.2): il TEE genera una coppia di chiavi "usa e getta" (pk^X, sk^X) e un nonce N,
+  cifra N ("E_pk^X(N)"), cifra lo stato, ne calcola il digest H(Block) e pubblica sulla
+  blockchain blocco cifrato + digest + attestazione. Il venditore cifra il contenuto X e il
+  watermark con pk^X e "inserisce il watermark nel dominio cifrato".
+- Fase 2 (7.3): il TEE controlla che quanto ricevuto coincida con quanto pubblicato; se si',
+  "generates the license" e manda sk^X al compratore, che cosi' decifra la sua copia
+  personalizzata.
+- Arbitrato (6.1.3): il venditore estrae il watermark W' dalla copia sospetta, usa la parte W'_CP
+  come chiave di ricerca nel suo archivio, ricalcola il digest H' e lo confronta con quello
+  sulla blockchain: se coincidono, "N = N'" e il compratore e' considerato colpevole.
+- Il watermark e' l'unione di due stringhe: un codice anti-collusione e un codice di
+  correzione d'errore, piu' il nonce N (6.1.2).
+
+
+1) watermark.py - il watermark "in chiaro"
+------------------------------------------
+PERCHE': e' il cuore dell'idea. Prima di inserire il watermark sul contenuto cifrato bisogna
+avere l'algoritmo che lo calcola e quello che lo estrae.
+PAROLE DEL PAPER (Sez. 8): i due algoritmi sono SS e QIM:
+  SS : x_marcato = x + alpha * (2b - 1) * s     (alpha = forza del watermark)
+  QIM: x_marcato = f(x) + b * Delta(x)          (Delta = passo di quantizzazione)
+COSA ABBIAMO FATTO: ss_delta/qim_delta calcolano solo la variazione "delta" da sommare
+(marcata = originale + delta). Cosi' lo stesso delta si puo' sommare anche al cifrato.
+Il bit viene ripetuto su tanti pixel (repetition code) come semplice correzione d'errore.
+perche' PSNR, BER, attacchi (rumore, JPEG): per misurare quanto il watermark si vede
+(PSNR) e quanto sopravvive agli attacchi (BER). Sono le misure standard del settore;
+il paper confronta SS e QIM e noi facciamo lo stesso.
+DIFFERENZE: il paper cita un codice anti-collusione + codice di correzione d'errore veri;
+noi usiamo solo la ripetizione. Il nonce N non e' incluso nel payload (vedi punto 8).
+
+
+2) homomorphic.py - inserimento sul contenuto CIFRATO con Paillier
+------------------------------------------------------------------
+PERCHE': e' la parte "confidenziale" del titolo: il venditore non deve poter vedere la copia
+del compratore e il compratore non deve vedere il watermark.
+PAROLE DEL PAPER (Sez. 5): la cifratura e' omomorfa rispetto all'inserimento, quindi
+"the watermark can be directly inserted into the encrypted domain": E(X + W) = E(X) + E(W).
+Deve essere "probabilistic" e "semantically secure". Sez. 8: "Both are used in
+conjunction with the Paillier homomorphic cryptosystem".
+COSA ABBIAMO FATTO: libreria python-paillier; E(x) + delta -> E(x+delta). La funzione
+obfuscate() ri-randomizza il cifrato: e' il requisito "probabilistic" del paper. Senza,
+chi ha ricevuto E(x) potrebbe confrontarlo col risultato e ricavare il watermark.
+
+
+3) run_experiments.py - le prove di prestazione
+-----------------------------------------------
+PERCHE': e' la consegna ("prove di valutazione della performance"). Il paper ha una sezione
+di risultati (Sez. 8) con tempi per immagini 512x512 e 1024x1024; noi produciamo tabelle
+analoghe (tempi di cifratura/inserimento/decifratura, PSNR, BER) nei tre CSV.
+DATI DEL PAPER PER IL CONFRONTO (Sez. 8, 3 nodi TEE i7, 3 validatori i5, rete Gb):
+  - esecuzione dello smart contract: circa 12-14 s
+  - protezione del contenuto (T_w): 29-41 s e 107-145 s (dipende da immagine e algoritmo)
+  - controllo integrita': 1-1,5 s (5-6 s se c'e' discrepanza)
+  - finalita' blockchain: circa 6-7 s; massimo teorico 1000 TPS
+ATTENZIONE: noi proviamo con 64x64 pixel, il paper con 512 e 1024: per un confronto onesto
+bisogna rilanciare con --size 512 (e valutare la chiave Paillier da 2048 bit).
+
+
+4) ecies.py - cifrare un messaggio per un destinatario
+------------------------------------------------------
+PERCHE': nel paper le parti si scambiano "token cifrati" (CP -> CN, B -> CN, CN -> B e CN -> CP).
+Serve un modo per cifrare un messaggio con la chiave pubblica di qualcuno.
+COSA ABBIAMO FATTO: schema standard ECIES (X25519 + HKDF + AES-GCM). Il paper non impone
+l'algoritmo: dice solo che la comunicazione e' protetta da PKI/TLS (Sez. 5). Abbiamo scelto
+primitive moderne e standard. In seal/unseal c'e' la cifratura con chiave simmetrica per lo stato.
+
+
+5) key_manager.py - il gestore chiavi
+-------------------------------------
+PERCHE': e' il KMS del paper (Sez. 6.1.1): "The KMS generates a public/private key pair
+(pk_cid, sk_cid) and a secret state key K^st_cid".
+COSA ABBIAMO FATTO: tutte le chiavi derivate con HKDF da un segreto principale: stesse
+chiavi anche dopo un riavvio, come farebbe un KMS vero. Fornisce: coppia di chiavi per
+input/output del contratto, chiave dello stato e coppia "transazionale" della fase 1.
+DIFFERENZA: un solo KMS, non un insieme di server. La coppia (pk^X, sk^X) del paper la
+genera il TEE; noi usiamo la coppia transazionale solo per il suo hash on-chain (vedi punto 8).
+
+
+6) proof.py - il formato delle prove firmate
+--------------------------------------------
+PERCHE': il paper usa un servizio di attestazione (IAS per SGX): il TEE produce una
+"certification of correct execution" (Pi, Att1, Att2) e la blockchain la verifica.
+Senza SGX vero non c'e' attestazione hardware: la sostituiamo con una firma ECDSA nel formato
+che AttestationVerifierMock.sol controlla (misura del codice, scadenza, ruolo del firmatario).
+Questo file mantiene identico il formato Python/Solidity: se cambia anche solo un campo, la
+firma non e' piu' valida.
+
+
+7) tee.py - il simulatore del TEE (il "notaio")
+-----------------------------------------------
+PERCHE': e' il componente centrale (CN con TEE). Il paper assume che il TEE sia corretto,
+integro e confidenziale (Sez. 5) e che la blockchain si limiti a validare le transazioni.
+Non possiamo avere SGX/Sapphire, quindi lo simuliamo e verifichiamo che la logica rispetti il
+protocollo. Mappa funzione -> paper:
+  deploy()     -> Deploy (6.1.1): chiavi dal KMS, impegno sullo stato iniziale.
+  phase_one()  -> Fase 1 (6.1.2): nonce, token del nonce, stato cifrato, digest, token a
+                  compratore e venditore, firma dell'esito (Att1).
+  phase_two()  -> Fase 2 (7.3): controlla stato e token con la chain, poi licenza, impegno sul
+                  watermark e materiale per il compratore (Att2).
+  arbitrate()  -> Arbitrato (6.1.3): estrae il watermark e lo confronta con quello registrato.
+  stato cifrato restituito alle parti: nel paper lo stato e' cifrato con la chiave K^st e
+                  pubblicato; il TEE non ricorda nulla tra le fasi.
+test_tee.py: verifica i casi che il paper richiede di rifiutare (stato diverso da quello
+pubblicato, token sbagliato, prova alterata/scaduta).
+
+
+DIFFERENZE DAL PAPER DA DICHIARARE (o da correggere)
+----------------------------------------------------
+Rileggendo il paper ho trovato punti in cui la nostra implementazione si discosta; la prima
+cosa ricordata nelle mie note ("da verificare sull'articolo") ora e' verificata:
+ a) CHI HA LA CHIAVE PAILLIER. Nel paper la coppia (pk^X, sk^X) la genera il TEE; il
+    venditore cifra con pk^X e, in fase 2, il TEE manda sk^X al compratore. Noi invece
+    facciamo generare la coppia al compratore. Il risultato tecnico e' simile, ma non e'
+    quello del paper. Si corregge facendo creare la coppia al TEE in fase 1.
+ b) CHI INSERISCE IL WATERMARK. Nel paper lo inserisce il venditore sul cifrato (fase 1);
+    nel nostro tee.py lo fa il TEE in fase 2. Per fedelta' andrebbe spostato nel venditore.
+ c) IL NONCE. Nel paper il watermark finale e' W = W_CP (anti-collusione + correzione errori)
+    unito al nonce N, e il token cifrato di N lega il watermark alla transazione. Noi
+    deriviamo l'intero watermark dal nonce con HKDF: e' piu' semplice, ma non e' lo schema
+    del paper.
+ d) ARBITRATO. Nel paper il venditore cerca nel suo archivio con W'_CP, ricalcola il digest H'
+    e lo confronta con quello on-chain. Noi controlliamo un impegno (commitment) sul
+    watermark: stessa idea, meccanismo piu' semplice.
+ e) Un solo TEE e un solo KMS: il paper usa piu' nodi con rilevamento delle discrepanze
+    (T_dd nella Sez. 8). Non abbiamo il codice anti-collusione.
+ f) Nessuna confidenzialita' on-chain: il paper usa Oasis Sapphire (EVM confidenziale con SGX);
+    noi una EVM trasparente, e per questo i segreti stanno solo off-chain.
+Se la relazione deve essere fedele al paper, a-c vanno corretti; altrimenti vanno dichiarati
+come semplificazioni motivate.

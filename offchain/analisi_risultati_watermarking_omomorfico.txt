@@ -1,0 +1,221 @@
+================================================================================
+ANALISI SPERIMENTALE: WATERMARKING OMOMORFICO (SS vs QIM)
+================================================================================
+
+SINTESI GENERALE
+----------------
+I tre file CSV analizzati mostrano tre risultati principali:
+1. Nelle condizioni provate, il watermark Spread Spectrum (SS) resiste molto
+   meglio del Quantization Index Modulation (QIM): SS commette errori solo con
+   compressione JPEG forte, QIM degrada già con rumore o compressione moderati.
+2. L'inserimento del watermark sul contenuto cifrato con Paillier produce un
+   risultato identico, pixel per pixel, all'inserimento effettuato in chiaro con
+   lo stesso watermark e la stessa chiave.
+3. Dopo la decifratura la robustezza ha lo stesso andamento osservato in chiaro.
+
+
+================================================================================
+1. SETUP SPERIMENTALE
+================================================================================
+Tutte le prove usano la stessa immagine di test (item.png), convertita in scala
+di grigi e ridimensionata a 64×64 pixel (4096 pixel). Il watermark è una
+sequenza di 32 bit; ogni bit è ripetuto su un gruppo di 128 pixel scelti tramite
+una chiave segreta.
+
+* Tecniche di watermarking:
+  - SS (Spread Spectrum): somma +3 o -3 a ogni pixel, con segno determinato dal
+    bit del watermark e dalla chiave. Per estrarre serve l'immagine originale
+    (non-blind).
+  - QIM (Quantization Index Modulation): sposta ogni pixel sul valore più vicino
+    della griglia associata al bit da inserire (passo 8: multipli di 8 per il
+    bit 0, multipli di 8 più 4 per il bit 1). Si estrae senza l'originale
+    (blind).
+
+* Attacchi simulati:
+  - Rumore gaussiano additivo con deviazione standard σ = 2, 4, 8. Il generatore
+    del rumore ha seme fisso: a parità di σ si usa sempre lo stesso rumore.
+  - Compressione JPEG con fattore di qualità q = 90, 70, 50.
+
+* Metriche di valutazione:
+  - PSNR (Peak Signal-to-Noise Ratio, in dB): confronta l'immagine marchiata con
+    l'originale, prima di ogni attacco. Valori più alti indicano una distorsione
+    minore.
+  - BER (Bit Error Rate): frazione di bit estratti in modo errato (0 = nessun
+    errore; circa 0,5 = equivalente a tirare a caso).
+
+* Schema crittografico:
+  - Cifratura omomorfica additiva di Paillier con chiave a 1024 bit. Nel modello
+    dei ruoli adottato, il compratore detiene la chiave privata e il venditore
+    cifra e inserisce il watermark usando la chiave pubblica.
+
+
+================================================================================
+2. ANALISI DI ROBUSTEZZA IN CHIARO (watermark_in_chiaro.csv)
+================================================================================
+Cosa rappresenta:
+Media su 30 prove, ciascuna con watermark e chiave diversi (immagine e
+realizzazione del rumore sono invece sempre le stesse). Il watermark è inserito
+in chiaro, l'immagine subisce l'attacco e il segno viene estratto.
+Colonne del CSV: metodo, attacco, PSNR_dB, BER_medio.
+
+Tabella dei risultati (media su 30 prove):
+--------------------------------------------------------------------------------
+Attacco             | BER SS      | BER QIM
+--------------------------------------------------------------------------------
+Nessuno             | 0,000       | 0,000
+Rumore σ = 2        | 0,000       | 0,000
+Rumore σ = 4        | 0,000       | 0,524
+Rumore σ = 8        | 0,000       | 0,561
+JPEG q = 90         | 0,000       | 0,279
+JPEG q = 70         | 0,001       | 0,510
+JPEG q = 50         | 0,052       | 0,509
+--------------------------------------------------------------------------------
+PSNR medio (dB)     | 38,59       | 40,69
+--------------------------------------------------------------------------------
+
+Cosa mostra:
+* Con entrambe le tecniche il PSNR supera i 38 dB: la distorsione è piccola e,
+  nelle immagini di esempio, non si nota a occhio. Il PSNR da solo non
+  garantisce però l'invisibilità, e non è stato fatto un test percettivo.
+* SS è molto robusto: con JPEG q = 70 commette in media 1 errore su 960 bit
+  (0,001); con q = 50 il BER sale a circa il 5% (0,052).
+* QIM arriva a un BER vicino a 0,5 già con rumore σ = 4 o JPEG q ≤ 70: il
+  watermark è irrecuperabile. Anche con compressione lieve (q = 90) perde circa
+  il 28% dei bit.
+* Compromesso: QIM distorce meno l'immagine (40,69 contro 38,59 dB) ed estrae
+  senza originale, ma con questi parametri è molto fragile.
+* Il confronto non è a parità di condizioni: SS usa l'originale in estrazione e
+  introduce una distorsione maggiore (errore quadratico medio circa 9 contro
+  circa 5,5), cioe l'MSE. Parte del suo vantaggio dipende da questo; i risultati valgono per
+  la coppia di parametri provata (ampiezza 3, passo 8).
+
+
+================================================================================
+3. PRESTAZIONI IN DOMINIO CIFRATO (watermark_omomorfico.csv)
+================================================================================
+Cosa rappresenta:
+Singola esecuzione della pipeline crittografica: l'immagine è cifrata con la
+chiave pubblica del compratore, il watermark è applicato nel dominio cifrato e
+il risultato è decifrato con la chiave privata.
+Colonne del CSV: metodo, lato_px, bit_chiave, t_cifratura_s, t_inserimento_s,
+t_decifratura_s, identico_al_chiaro, BER, PSNR_dB.
+
+Tabella dei risultati (singola esecuzione):
+--------------------------------------------------------------------------------
+Metodo | Cifratura | Inserimento | Decifratura | Identico | BER   | PSNR (dB)
+--------------------------------------------------------------------------------
+SS     | 5,86 s    | 5,83 s      | 1,79 s      | sì       | 0,000 | 38,59
+QIM    | 5,86 s    | 5,83 s      | 1,79 s      | sì       | 0,000 | 40,72
+--------------------------------------------------------------------------------
+Nota: i tempi dipendono dall'hardware. La cifratura è eseguita una sola volta e
+riutilizzata per entrambi i metodi.
+
+Cosa mostra:
+* Correttezza (identico_al_chiaro = sì): l'immagine decifrata coincide in ogni
+  pixel con la somma originale + variazione del watermark calcolata in chiaro,
+  come previsto dalla proprietà additiva di Paillier. L'eventuale riporto dei
+  valori nell'intervallo 0-255 avviene dopo la decifratura.
+* Qualità e integrità: poiché i pixel sono identici, la cifratura non modifica
+  né il PSNR né il BER rispetto allo stesso inserimento fatto in chiaro. Il PSNR
+  di QIM (40,72 dB) differisce da quello della sezione 2 (40,69 dB) perché là è
+  una media su 30 watermark diversi.
+* Costo: per un metodo servono circa 13,5 s (cifratura 5,86 s + inserimento
+  5,83 s + decifratura 1,79 s).
+* Ri-randomizzazione (compresa nel tempo di inserimento): senza di essa, chi
+  osservasse sia il cifrato originale sia quello marcato potrebbe ricavare la
+  variazione inserita usando la sola chiave pubblica.
+* Espansione dei dati (dall'output del programma, non salvata nei CSV): da 4096
+  byte in chiaro a circa 1 MB cifrato, cioè circa 256 volte (con chiave a 1024
+  bit ogni pixel cifrato occupa 2048 bit = 256 byte).
+
+
+================================================================================
+4. ROBUSTEZZA POST-DECIFRATURA (watermark_omomorfico_attacchi.csv)
+================================================================================
+Cosa rappresenta:
+La copia decifrata dal compratore (il file in chiaro che un pirata potrebbe
+ridistribuire) subisce gli attacchi di rumore e JPEG, poi si estrae il
+watermark. Singola esecuzione, con un watermark e una chiave.
+Colonne del CSV: metodo, attacco, BER.
+(Gli attacchi non sono applicati al testo cifrato: alterare a caso i cifrati
+darebbe, dopo la decifratura, valori privi di relazione con l'immagine.)
+
+Tabella dei risultati (singola esecuzione):
+--------------------------------------------------------------------------------
+Attacco             | BER SS      | BER QIM
+--------------------------------------------------------------------------------
+Nessuno             | 0,000       | 0,000
+Rumore σ = 2        | 0,000       | 0,000
+Rumore σ = 4        | 0,000       | 0,500
+Rumore σ = 8        | 0,000       | 0,594
+JPEG q = 90         | 0,000       | 0,156
+JPEG q = 70         | 0,000       | 0,562
+JPEG q = 50         | 0,000       | 0,531
+--------------------------------------------------------------------------------
+
+Cosa mostra:
+* La catena cifratura, inserimento, decifratura, attacco ed estrazione funziona.
+  In questa esecuzione SS recupera il watermark senza errori anche con JPEG
+  q = 50; la media su 30 prove (sezione 2) indica però che a quella qualità ci
+  si deve attendere circa il 5% di errori.
+* L'andamento coincide con quello in chiaro: QIM è inutilizzabile con rumore
+  σ ≥ 4 e con JPEG q ≤ 70. Era atteso, dato che i pixel decifrati sono identici
+  a quelli calcolati in chiaro.
+* Con 32 bit e una sola prova, ogni BER è un multiplo di 1/32 (per esempio 0,156
+  corrisponde a 5 bit errati). Per questo i valori oscillano rispetto alle medie
+  della sezione 2 (QIM con JPEG q = 90: 0,156 qui, 0,279 in media).
+
+
+================================================================================
+5. IMMAGINI DI ESEMPIO
+================================================================================
+* esempio_immagini.png: originale, copia marcata con SS, copia marcata con QIM e
+  le due differenze rispetto all'originale ingrandite 25 volte. La differenza di
+  SS ha due soli livelli (±3); quella di QIM assume valori intermedi (fra -4 e
+  +4).
+* ingrandimento.png: ritaglio 16×16 pixel dell'originale e delle due copie
+  marcate. Le variazioni si intravedono solo confrontando i singoli pixel.
+
+
+================================================================================
+6. CONCLUSIONI E LIMITI DELLO STUDIO
+================================================================================
+
+Conclusioni
+-----------
+* Cifratura: Paillier permette di inserire il watermark operando sul cifrato con
+  la sola chiave pubblica, ottenendo lo stesso risultato dell'elaborazione in
+  chiaro.
+* Scelta dell'algoritmo: nelle prove SS è nettamente più robusto di QIM contro
+  rumore e JPEG, ma richiede l'originale per la verifica. QIM offre l'estrazione
+  blind, ma con questi parametri non regge una ricompressione.
+* Costo: per un'immagine 64×64 servono circa 13,5 s per metodo e un'occupazione
+  di memoria cifrata circa 256 volte maggiore.
+
+Limiti sperimentali
+-------------------
+* Ruoli e riservatezza: nel prototipo un unico programma dispone di originale,
+  watermark e chiavi. Inoltre è il venditore a cifrare l'originale, che quindi
+  conosce insieme alla variazione inserita: può ricostruire la copia marcata. Le
+  prove verificano il calcolo sul cifrato, non le garanzie di riservatezza fra
+  venditore e compratore. Il compratore deve ricevere solo il cifrato già
+  marcato, mai quello dell'originale.
+* Riconoscibilità di QIM: nella versione implementata (senza dithering) i pixel
+  marcati sono multipli di 4, salvo quelli limitati a 255. Chi riceve la copia
+  può accorgersi del watermark dall'istogramma e leggere a quale delle due
+  griglie appartiene ogni pixel, e quindi tentare di rimuoverlo.
+* Dimensione e colore: solo immagini in scala di grigi 64×64, per contenere i
+  tempi di calcolo di Paillier. Una sola immagine di test.
+* Chiave: 1024 bit sono adatti a un prototipo ma inferiori ai 2048 bit
+  normalmente raccomandati; con chiavi più lunghe tempi e dimensioni crescono.
+* Attacchi: solo rumore gaussiano e JPEG. Ritaglio, rotazione e
+  ridimensionamento non sono stati provati; ci si attende che facciano perdere
+  l'allineamento fra pixel e watermark. Non è stata provata la collusione fra
+  più compratori.
+* Codifica: la protezione dagli errori è la sola ripetizione dei bit; il codice
+  anti-collusione previsto nel modello teorico non è integrato.
+* Statistica: i tempi (sezione 3) e i BER post-decifratura (sezione 4) derivano
+  da una singola esecuzione. Nella sezione 2 il rumore ha seme fisso.
+* Ambito: i file CSV riguardano solo cifratura ed elaborazione del segnale;
+  l'integrazione con TEE (Trusted Execution Environment) e blockchain non è
+  documentata da questi dati.

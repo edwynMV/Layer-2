@@ -34,6 +34,7 @@ def embed_encrypted(enc, delta):
     cifrato: senza, il compratore potrebbe confrontarlo con quello che ha
     mandato e ricavare il delta (cioe' il watermark).
     
+    a quanto pare è uno std
     """
     d = delta.ravel()
     out = []
