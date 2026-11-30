@@ -1,0 +1,35 @@
+sequenceDiagram
+    participant Dev as Developer/Seller
+    participant KM as Key Manager
+    participant TEE as TEE Worker
+    participant BC as Blockchain
+    participant B as Buyer
+    participant CP as Content Provider
+    participant AV as Attestation Verifier
+
+    Dev->>TEE: deploy contract code
+    TEE->>KM: request I/O keypair + state key
+    KM-->>TEE: keys
+    TEE->>AV: remote attestation evidence
+    AV-->>TEE: attestation certificate / proof
+    TEE->>BC: publish contract id + pubkey + state commitment
+
+    B->>BC: read contract pubkey / policy
+    B->>TEE: encrypted purchase request + buyer session key
+    CP->>TEE: encrypted seller tokens + seller session key
+    TEE->>KM: request decryption material for state/input
+    KM-->>TEE: keys
+    TEE->>TEE: phase one checks + generate nonce/state/tokens
+    TEE->>BC: publish state commitment + digest + phase one result hash
+    TEE-->>B: encrypted buyer tokens
+    TEE-->>CP: encrypted seller tokens
+
+    CP->>CP: generate watermark + encrypted-domain embedding
+    CP-->>B: encrypted watermarked content
+    CP->>TEE: phase two seller proof
+    B->>TEE: phase two buyer proof
+    TEE->>TEE: compare with blockchain commitments
+    TEE->>AV: final attestation evidence
+    AV-->>TEE: proof ok
+    TEE->>BC: publish purchase license + final digest
+    TEE-->>B: decryption key/material
